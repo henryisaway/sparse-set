@@ -19,6 +19,8 @@ void ecs_init(void) {
     new_ctx->next_type_id   = 0;
     new_ctx->capacity       = ECS_INIT_TYPE_COUNT;
     new_ctx->type_strides   = malloc(ECS_INIT_TYPE_COUNT * sizeof(u64));
+    if (!new_ctx->type_strides) exit(1);
+    new_ctx->sets           = NULL;
 
     active_ctx = new_ctx;
 }

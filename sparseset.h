@@ -1,6 +1,7 @@
 #ifndef SPARSESET_H
 #define SPARSESET_H
 
+#include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include "type_aliases.h"
@@ -35,7 +36,23 @@ void sparse_set_destroy(SparseSet *set);
  * @param[in] set A pointer to the sparse set that contains the desired data type.
  * @param[in] e The ID of the @p Entity who the data belongs to.
  */
-void *sparse_set_get(SparseSet *set, Entity e);
+static inline void *sparse_set_get(SparseSet *set, Entity e) {
+    u32 page_index  = (u32)(e >> 12);
+    u32 page_offset = (u32)(e & (PAGE_SIZE - 1));
+
+    if (page_index >= set->page_count)
+        return NULL;
+
+    if (set->sparse[page_index] == NULL)
+        return NULL;
+
+    u32 data_index = set->sparse[page_index][page_offset];
+    if (data_index == UINT32_MAX) {
+        return NULL;
+    }
+
+    return (u8*)(set->data) + (data_index * set->stride);
+}
 
 /** @brief Retrieves the pointer to the dense array inside of a given set.
  * @param[in] set The set from which to retrieve the dense array pointer.

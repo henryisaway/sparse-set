@@ -174,7 +174,7 @@ static void phase_simulate(u64 entity_count, u32 frames) {
 
     u64 updates = (u64)frames * entity_count * 2;
     for (u32 f = 0; f < frames; f++) {
-        _ecs_for_each(hp_id, update_health);
+        _ecs_for_each(Health, hp_id, update_health);
         _ecs_for_each2(pos_id, vel_id, update_positions);
     }
 

@@ -43,24 +43,6 @@ void sparse_set_destroy(SparseSet *set) {
     free(set->data);
 }
 
-void *sparse_set_get(SparseSet *set, Entity e) {
-    u32 page_index  = (u32)(e >> 12);
-    u32 page_offset = (u32)(e & (PAGE_SIZE - 1));
-
-    if (page_index >= set->page_count)
-        return NULL;
-
-    if (set->sparse[page_index] == NULL)
-        return NULL;
-
-    u32 data_index = set->sparse[page_index][page_offset];
-    if (data_index == UINT32_MAX) {
-        return NULL;
-    }
-
-    return (u8*)(set->data) + (data_index * set->stride);
-}
-
 void *sparse_set_get_data(SparseSet *set) {
     if (!set) return NULL;
 

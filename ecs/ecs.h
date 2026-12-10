@@ -1,6 +1,7 @@
 #ifndef ECS_H_
 #define ECS_H_
 
+#include <assert.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include "../sparseset.h"
@@ -24,50 +25,53 @@ typedef struct ECSContext {
 #define register_component(T) \
     ecs_register_component(#T, sizeof(T));
 
-#define _ecs_for_each(t, sys) do {\
-    ECSContext *__ctx = ecs_get_context();\
-    if (__ctx && t < __ctx->next_type_id) {\
-        u32 __size       = __ctx->sets[t].size;\
-        u64 __stride     = __ctx->type_strides[t];\
-        void   *__data   = ecs_get_data(t);\
-        if (__data) {\
-            for (Entity __e = 0; __e < __size; __e++) {\
-                void *__data_addr = (u8 *)(__data) + (__e * __stride);\
-                sys(__data_addr);\
+#define _ecs_for_each(_ecs_T, _ecs_T_ID, _ecs_sys) do {\
+    ECSContext *_ecs_ctx = ecs_get_context();\
+    if (_ecs_ctx && _ecs_T_ID < _ecs_ctx->next_type_id) {\
+        assert(sizeof(_ecs_T) == _ecs_ctx->type_strides[_ecs_T_ID]);\
+        u32 _ecs_size       = _ecs_ctx->sets[_ecs_T_ID].size;\
+        _ecs_T *_ecs_data   = (_ecs_T *) ecs_get_data(_ecs_T_ID);\
+        if (_ecs_data) {\
+            for (Entity _ecs_e = 0; _ecs_e < _ecs_size; _ecs_e++) {\
+                _ecs_sys(&_ecs_data[_ecs_e]);\
             }\
         }\
     }\
 } while(0)
 
-#define _ecs_for_each2(__t1, __t2, __sys) do {    \
-    ECSContext *__ctx = ecs_get_context();  \
-    if (__ctx && __t1 < __ctx->next_type_id && __t2 < __ctx->next_type_id) {                            \
-        u32 __size1 = __ctx->sets[__t1].size;\
-        u32 __size2 = __ctx->sets[__t2].size;\
-        if (__size1 < __size2) {\
-            u64 __stride1 = __ctx->type_strides[__t1];\
-            void *__data1 = ecs_get_data(__t1);\
-            if (__data1) {\
-                Entity *__owners = ecs_get_owners(__t1);\
-                SparseSet* __set2 = ecs_get_set(__t2);\
-                for (Entity __e = 0; __e < __size1; __e++) {\
-                    void *data1_addr = (u8 *)(__data1) + (__e * __stride1);\
-                    Entity __owner = __owners[__e];\
-                    void* __data2 = sparse_set_get(__set2, __owner);\
-                    __sys(data1_addr, __data2);\
+#define _ecs_for_each2(_ecs_t1, _ecs_t2, _ecs_sys) do {    \
+    ECSContext *_ecs_ctx = ecs_get_context();  \
+    if (_ecs_ctx && _ecs_t1 < _ecs_ctx->next_type_id && _ecs_t2 < _ecs_ctx->next_type_id) {                            \
+        u32 _ecs_size1 = _ecs_ctx->sets[_ecs_t1].size;\
+        u32 _ecs_size2 = _ecs_ctx->sets[_ecs_t2].size;\
+        if (_ecs_size1 < _ecs_size2) {\
+            u64 _ecs_stride1 = _ecs_ctx->type_strides[_ecs_t1];\
+            void *_ecs_data1 = ecs_get_data(_ecs_t1);\
+            if (_ecs_data1) {\
+                Entity *_ecs_owners = ecs_get_owners(_ecs_t1);\
+                SparseSet* _ecs_set2 = ecs_get_set(_ecs_t2);\
+                for (Entity _ecs_e = 0; _ecs_e < _ecs_size1; _ecs_e++) {\
+                    void *_ecs_data1_addr = (u8 *)(_ecs_data1) + (_ecs_e * _ecs_stride1);\
+                    Entity _ecs_owner = _ecs_owners[_ecs_e];\
+                    void* _ecs_data2 = sparse_set_get(_ecs_set2, _ecs_owner);\
+                    if (_ecs_data2) {\
+                        _ecs_sys(_ecs_data1_addr, _ecs_data2);\
+                    }\
                 }\
             }\
         } else {\
-            u64 __stride2 = __ctx->type_strides[__t2];\
-            void *__data2 = ecs_get_data(__t2);\
-            if (__data2) {\
-                Entity *__owners = ecs_get_owners(__t2);\
-                SparseSet* __set1 = ecs_get_set(__t1);\
-                for (Entity __e = 0; __e < __size2; __e++) {\
-                    void *__data2_addr = (u8 *)(__data2) + (__e * __stride2);\
-                    Entity __owner = __owners[__e];\
-                    void* __data1 = sparse_set_get(__set1, __owner);\
-                    __sys(__data1, __data2_addr);\
+            u64 _ecs_stride2 = _ecs_ctx->type_strides[_ecs_t2];\
+            void *_ecs_data2 = ecs_get_data(_ecs_t2);\
+            if (_ecs_data2) {\
+                Entity *_ecs_owners = ecs_get_owners(_ecs_t2);\
+                SparseSet* _ecs_set1 = ecs_get_set(_ecs_t1);\
+                for (Entity _ecs_e = 0; _ecs_e < _ecs_size2; _ecs_e++) {\
+                    void *_ecs_data2_addr = (u8 *)(_ecs_data2) + (_ecs_e * _ecs_stride2);\
+                    Entity _ecs_owner = _ecs_owners[_ecs_e];\
+                    void* _ecs_data1 = sparse_set_get(_ecs_set1, _ecs_owner);\
+                    if (_ecs_data1) {\
+                        _ecs_sys(_ecs_data1, _ecs_data2_addr);\
+                    }\
                 }\
             }\
         }\
@@ -83,8 +87,6 @@ void ecs_shutdown(void);
 /** @brief Generates a new @p Entity ID. */
 Entity entity_create(void);
 
-/** @brief Returns a pointer to the currently active ECS context. */
-ECSContext *ecs_get_context(void);
 
 /** @brief Resets the entity ID generator back to 0. */
 void entity_reset_ids(void);
@@ -98,6 +100,9 @@ void entity_reset_ids(void);
  * @retval false If the binding failed.
  */
 bool entity_bind_component(TypeID t, Entity e, void *data);
+
+/** @brief Returns a pointer to the currently active ECS context. */
+ECSContext *ecs_get_context(void);
 
 SparseSet *ecs_get_set(TypeID t);
 
@@ -132,6 +137,8 @@ void *ecs_get_owners(TypeID t);
  * @warning It can currently only register a single component type.
  */
 TypeID ecs_register_component(const char *name, u64 stride);
+
+
 
 /** @brief Applies a system to a component type.
  * @details For each entity that owns a component of type @p t, this 
