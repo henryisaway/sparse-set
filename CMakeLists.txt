@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 set(CMAKE_C_FLAGS_DEBUG "-g -Wall -Wextra")
-set(CMAKE_C_FLAGS_RELEASE "-O3 -Wall -Wextra -flto -DNDEBUG")
+set(CMAKE_C_FLAGS_RELEASE "-O3 -Wall -Wextra -flto -DNDEBUG -march=native")
 
 # Compile sparse set benchmarking
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build)

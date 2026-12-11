@@ -55,7 +55,7 @@ void entity_reset_ids(void) {
     ctx->next_entity_id = 0;
 }
 
-bool entity_bind_component(TypeID t, Entity e, void *data) {
+bool ecs_entity_bind_component(TypeID t, Entity e, void *data) {
     ECSContext *ctx = active_ctx;
     if (!ctx) exit(1);
 

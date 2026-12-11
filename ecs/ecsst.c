@@ -25,10 +25,14 @@ typedef struct {
     f32 z;
 } Velocity;
 
-typedef struct {
-    u32 hp;
-    u32 max_hp;
-} Health;
+typedef u32 Health;
+typedef u32 MaxHealth;
+
+
+ECS_DECLARE_COMPONENT(Position);
+ECS_DECLARE_COMPONENT(Velocity);
+ECS_DECLARE_COMPONENT(Health);
+ECS_DECLARE_COMPONENT(MaxHealth);
 
 // ── Default configurations ────────────────────────────────────────────────────
 
@@ -48,23 +52,27 @@ static void phase_sequential(u64 entity_count) {
            (unsigned long long)entity_count);
 
     ecs_init();
-    TypeID pos_id = register_component(Position);
-    TypeID vel_id = register_component(Velocity);
-    TypeID hp_id  = register_component(Health);
+    ECS_REGISTER_COMPONENT(Position);
+    ECS_REGISTER_COMPONENT(Velocity);
+    ECS_REGISTER_COMPONENT(Health);
+    ECS_REGISTER_COMPONENT(MaxHealth);
 
     struct timespec t0;
     clock_gettime(CLOCK_MONOTONIC, &t0);
 
     entity_reset_ids();
+
+    Health max = 100;
     for (u64 i = 0; i < entity_count; i++) {
         Entity e = entity_create();
-        entity_bind_component(pos_id, e, &(Position){.x = 0.0f, .y = 0.0f, .z = 0.0f});
-        entity_bind_component(vel_id, e, &(Velocity){.x = 1.0f, .y = 0.5f, .z = 0.0f});
-        entity_bind_component(hp_id,  e, &(Health){.hp = 100, .max_hp = 100});
+        ECS_BIND_COMPONENT_TO_ENTITY(Position, e, &(Position){.x = 1.0f, .y = 1.0f, .z = 1.0f});
+        ECS_BIND_COMPONENT_TO_ENTITY(Velocity, e, &(Velocity){.x = 1.0f, .y = 0.5f, .z = 0.25f});
+        ECS_BIND_COMPONENT_TO_ENTITY(Health, e, &max);
+        ECS_BIND_COMPONENT_TO_ENTITY(MaxHealth, e, &max);
     }
 
     double elapsed = elapsed_since(&t0);
-    u64 total_ops = entity_count * 3;
+    u64 total_ops = entity_count * 4;
 
     printf("    Insert Attempts       : %'llu\n", (unsigned long long)total_ops);
     printf("    Elapsed Time          : %.4f seconds\n", elapsed);
@@ -86,9 +94,10 @@ static void phase_random(u64 attempts) {
            (unsigned long long)attempts);
 
     ecs_init();
-    TypeID pos_id = register_component(Position);
-    TypeID vel_id = register_component(Velocity);
-    TypeID hp_id  = register_component(Health);
+    ECS_REGISTER_COMPONENT(Position);
+    ECS_REGISTER_COMPONENT(Velocity);
+    ECS_REGISTER_COMPONENT(Health);
+    ECS_REGISTER_COMPONENT(MaxHealth);
 
     u64 bound = attempts * 2; // ~50% duplicate target
     u64 inserted = 0;
@@ -97,17 +106,19 @@ static void phase_random(u64 attempts) {
     struct timespec t0;
     clock_gettime(CLOCK_MONOTONIC, &t0);
 
+    Health max = 100;
     for (u64 i = 0; i < attempts; i++) {
         Entity e = (Entity)rand_range(0, bound);
-        bool ok = entity_bind_component(pos_id, e, &(Position){
+        bool ok = ECS_BIND_COMPONENT_TO_ENTITY(Position, e, &(Position){
             .x = (f32)(i % 500),
             .y = 0.0f,
             .z = 0.0f
         });
 
         if (ok) {
-            entity_bind_component(vel_id, e, &(Velocity){.x = 1.0f, .y = 1.0f, .z = 1.0f});
-            entity_bind_component(hp_id,  e, &(Health){.hp = 50, .max_hp = 100});
+            ECS_BIND_COMPONENT_TO_ENTITY(Velocity, e, &(Velocity){.x = 1.0f, .y = 1.0f, .z = 1.0f});
+            ECS_BIND_COMPONENT_TO_ENTITY(Health, e, &max);
+            ECS_BIND_COMPONENT_TO_ENTITY(MaxHealth, e, &max);
             inserted++;
         } else {
             duplicates++;
@@ -135,19 +146,18 @@ static void phase_random(u64 attempts) {
 
 // ── Phase 3: System Simulation ────────────────────────────────────────────────
 
-static inline void update_positions(void* pos_ptr, void* vel_ptr) {
-    Position *p = pos_ptr;
-    Velocity *v = vel_ptr;
+static inline void update_positions(Position *restrict pos, Velocity *restrict vel) {
 
-    p->x += v->x;
-    p->y += v->y;
-    p->z += v->z;
+    float       *restrict p = (float *)pos;
+    const float *restrict v = (const float *)vel;
+
+    for (u32 i = 0; i < 3; i++) {
+        p[i] += v[i];
+    }
 }
 
-static inline void update_health(void* health_ptr) {
-    Health *h = health_ptr;
-
-    if (h->hp > 0) h->hp--;
+static inline void update_health(Health *restrict h) {
+    *h -= (*h > 0) ? 5 : 0;
 }
 
 static void phase_simulate(u64 entity_count, u32 frames) {
@@ -155,18 +165,21 @@ static void phase_simulate(u64 entity_count, u32 frames) {
            frames, (unsigned long long)entity_count);
 
     ecs_init();
-    TypeID pos_id = register_component(Position);
-    TypeID vel_id = register_component(Velocity);
-    TypeID hp_id  = register_component(Health);
+    ECS_REGISTER_COMPONENT(Position);
+    ECS_REGISTER_COMPONENT(Velocity);
+    ECS_REGISTER_COMPONENT(Health);
+    ECS_REGISTER_COMPONENT(MaxHealth);
 
+    Health max = 100;
     entity_reset_ids();
     for (u64 i = 0; i < entity_count; i++) {
         Entity e = entity_create();
-        entity_bind_component(pos_id, e, &(Position){.x = 0.0f, .y = 0.0f, .z = 0.0f});
-        entity_bind_component(vel_id, e, &(Velocity){.x = 1.0f, .y = 0.5f, .z = 0.25f});
+        ECS_BIND_COMPONENT_TO_ENTITY(Position, e, &(Position){.x = 0.0f, .y = 0.0f, .z = 0.0f});
+        ECS_BIND_COMPONENT_TO_ENTITY(Velocity, e, &(Velocity){.x = 1.0f, .y = 0.5f, .z = 0.25f});
         // 10% of entities are simulated dead/critical to test filter skipping
-        u32 hp = (i % 10 == 0) ? 5 : 100;
-        entity_bind_component(hp_id,  e, &(Health){.hp = hp, .max_hp = 100});
+        Health hp = (i % 10 == 0) ? 5 : 100;
+        ECS_BIND_COMPONENT_TO_ENTITY(Health, e, &hp);
+        ECS_BIND_COMPONENT_TO_ENTITY(MaxHealth, e, &max);
     }
 
     struct timespec t0;
@@ -174,8 +187,8 @@ static void phase_simulate(u64 entity_count, u32 frames) {
 
     u64 updates = (u64)frames * entity_count * 2;
     for (u32 f = 0; f < frames; f++) {
-        _ecs_for_each(Health, hp_id, update_health);
-        _ecs_for_each2(pos_id, vel_id, update_positions);
+        ECS_FOR_EACH(Health, update_health);
+        ECS_FOR_EACH2(Position, Velocity, update_positions);
     }
 
     double elapsed = elapsed_since(&t0);
@@ -202,8 +215,8 @@ static void run_test_suite(const char *label, u64 entity_count, u32 frames) {
     printf("\n################################################################################\n");
     printf("  TEST SUITE: %s\n", label);
     printf("  Entities: %'llu | Frames: %u\n", (unsigned long long)entity_count, frames);
-    printf("  Component Types: Position (%zu B), Velocity (%zu B), Health (%zu B)\n",
-           sizeof(Position), sizeof(Velocity), sizeof(Health));
+    printf("  Component Types: Position (%zu B), Velocity (%zu B), Health (%zu B), MaxHealth (%zu B)\n",
+           sizeof(Position), sizeof(Velocity), sizeof(Health), sizeof(MaxHealth));
     printf("################################################################################\n");
 
     phase_sequential(entity_count);
