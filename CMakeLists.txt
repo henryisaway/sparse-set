@@ -14,14 +14,6 @@ set(CMAKE_C_FLAGS_RELEASE "-O3 -Wall -Wextra -flto -DNDEBUG")
 # Compile sparse set benchmarking
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build)
 
-# ECS interface prototype
-add_executable(ecs
-    sparseset.c
-    ecs/ecs_p.c
-    ecs/ecs.c
-)
-target_include_directories(ecs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 # ECS stress test
 add_executable(ecsst
     sparseset.c
